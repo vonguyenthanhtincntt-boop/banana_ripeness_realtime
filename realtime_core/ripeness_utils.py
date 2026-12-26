@@ -247,8 +247,8 @@ def extract_banana_roi(
     bw = max(1, x2 - x1)
     bh = max(1, y2 - y1)
 
-    pad_x = int(round(bw * 0.08))
-    pad_y = int(round(bh * 0.08))
+    pad_x = int(round(bw * 0.12))
+    pad_y = int(round(bh * 0.12))
     cx1 = max(0, x1 - pad_x)
     cy1 = max(0, y1 - pad_y)
     cx2 = min(w_img, x2 + pad_x)
@@ -277,21 +277,22 @@ def extract_banana_roi(
             mask_u8 = (mask_crop > 0).astype(np.uint8) * 255
 
     # Apply soft background masking if segmentation mask is available
+    # Wider (9x9) dilation + (7x7) feather preserves curved tips/dark peel rims against coarse 160x160 YOLO masks
     if mask_u8 is not None and mask_background:
-        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
         mask_dil = cv2.dilate(mask_u8, kernel, iterations=1)
-        alpha = cv2.GaussianBlur(mask_dil, (5, 5), 0).astype(np.float32) / 255.0
+        alpha = cv2.GaussianBlur(mask_dil, (7, 7), 0).astype(np.float32) / 255.0
         alpha = alpha[:, :, np.newaxis]
         bg_arr = np.full_like(roi_rgb, bg_fill_rgb, dtype=np.float32)
         roi_rgb = np.clip(roi_rgb.astype(np.float32) * alpha + bg_arr * (1.0 - alpha), 0, 255).astype(np.uint8)
         mask_u8 = mask_dil
 
-    # Oriented horizontal alignment: rotate tilted/vertical banana along its major axis to 0 deg
+    # Oriented horizontal alignment: rotate noticeably tilted/vertical bananas (>=15 deg) along major axis to 0 deg
     rh, rw = roi_rgb.shape[:2]
     if auto_orient_horizontal:
         if mask_u8 is not None and np.count_nonzero(mask_u8) >= 80:
             rot_angle = _compute_horizontal_alignment_angle(mask_u8)
-            if abs(rot_angle) >= 8.0:
+            if abs(rot_angle) >= 15.0:
                 roi_rot = _rotate_image_bound(roi_rgb, rot_angle, bg_fill_rgb)
                 mask_rot = _rotate_image_bound(mask_u8, rot_angle, 0)
                 pts = cv2.findNonZero(mask_rot)
@@ -304,10 +305,10 @@ def extract_banana_roi(
             roi_rgb = cv2.rotate(roi_rgb, cv2.ROTATE_90_CLOCKWISE)
             rh, rw = roi_rgb.shape[:2]
 
-    # Place onto a 3:2 light-gray canvas with ~15% breathing margin (matches BananaID 384x256)
+    # Place onto a 3:2 light-gray canvas with BananaID-aligned framing margin (1.55x matches median 0.60 width ratio)
     target_aspect = 1.5  # 384 / 256
-    padded_w = int(round(rw * 1.28))
-    padded_h = int(round(rh * 1.28))
+    padded_w = int(round(rw * 1.55))
+    padded_h = int(round(rh * 1.55))
 
     if padded_w / max(1, padded_h) < target_aspect:
         canvas_h = padded_h

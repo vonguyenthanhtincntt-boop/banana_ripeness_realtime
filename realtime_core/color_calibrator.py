@@ -227,10 +227,13 @@ def calibrate_ripeness_probs(
     bbox_xyxy: Sequence[float],
     mask_binary: Optional[np.ndarray] = None,
     contour: Optional[np.ndarray] = None,
-    fusion_weight: float = 0.50,
+    fusion_weight: float = 0.15,
 ) -> Tuple[np.ndarray, Optional[Dict[str, float]]]:
     """
-    Fuse MobileNetV2 softmax probabilities with HSV/CIELAB peel-color & spot-morphology probabilities.
+    Fuse MobileNetV2 softmax probabilities with HSV/CIELAB peel-color & spot-morphology prior.
+    Validation-tuned conservative weighting (default fusion_weight=0.15) preserves CNN
+    multi-variety discrimination & probability calibration while blocking physically impossible
+    multi-stage contradictions (>=2 stages off).
     """
     p_cnn = np.asarray(cnn_probs, dtype=np.float32)
     p_cnn = p_cnn / max(1e-8, float(np.sum(p_cnn)))
@@ -244,37 +247,31 @@ def calibrate_ripeness_probs(
     p_cnn_adj = p_cnn.copy()
     green = feat["green_ratio"]
     yel = feat["yellow_ratio"]
-    yg = feat["yg_ratio"]
     vdark = feat["vdark_ratio"]
     dark_brown = feat["dark_brown_ratio"]
     patch_ratio = feat["patch_ratio"]
     L_med = feat["L_med"]
     H_med = feat["H_med"]
 
-    # Guard 1: Bright yellow peel with practically ZERO green cannot be Unripe
-    if green < 0.025 and H_med < 29.0 and yel > 0.55:
-        p_cnn_adj[0] *= 0.04
-        p_cnn_adj[2] = max(p_cnn_adj[2], 0.45)
-
-    # Guard 2: Slightly green / yellow-green transition banana (Half-ripe) shouldn't slam to 95% Unripe
-    elif green < 0.22 and (yg > 0.25 or yel > 0.20) and H_med < 29.5 and dark_brown < 0.15:
-        p_cnn_adj[0] *= 0.22
-        p_cnn_adj[1] = max(p_cnn_adj[1], 0.38)
-
-    # Guard 3: Bright majority-yellow sugar-speckled Ripe banana (low broad patch area) shouldn't slam to 95% Overripe
-    if L_med >= 131.0 and yel >= 0.48 and vdark <= 0.13 and patch_ratio < 0.18 and dark_brown < 0.38:
-        p_cnn_adj[3] *= 0.22
-        p_cnn_adj[2] = max(p_cnn_adj[2], 0.48)
-
-    # Guard 4: Truly dark brown / heavily blackened banana is definitely Overripe
-    if vdark > 0.28 or patch_ratio > 0.35 or (L_med < 100.0 and dark_brown > 0.50):
-        p_cnn_adj[3] = max(p_cnn_adj[3], 0.85)
+    # Guard 1 (Impossible >=2-stage error): Pure bright yellow peel with near-zero green cannot be Unripe
+    if green < 0.025 and H_med < 28.5 and yel > 0.60:
         p_cnn_adj[0] *= 0.05
-        p_cnn_adj[1] *= 0.05
+        if int(np.argmax(p_cnn)) == 0:
+            p_cnn_adj[2] = max(p_cnn_adj[2], 0.45)
+
+    # Guard 2 (Impossible >=2-stage error): Heavily blackened/dark-brown banana cannot be Unripe or Half-ripe
+    if vdark > 0.30 or patch_ratio > 0.38 or (L_med < 95.0 and dark_brown > 0.55):
+        p_cnn_adj[0] *= 0.05
+        p_cnn_adj[1] *= 0.10
+        p_cnn_adj[3] = max(p_cnn_adj[3], 0.65)
+
+    # Guard 3 (Impossible 3-stage error): Vibrant solid green banana with virtually no dark spots cannot be Overripe
+    if green > 0.65 and H_med > 33.0 and dark_brown < 0.06:
+        p_cnn_adj[3] *= 0.05
 
     p_cnn_adj /= max(1e-8, float(np.sum(p_cnn_adj)))
 
-    w_col = float(np.clip(fusion_weight if feat["has_mask"] > 0.5 else fusion_weight * 0.72, 0.0, 0.85))
+    w_col = float(np.clip(fusion_weight if feat["has_mask"] > 0.5 else fusion_weight * 0.72, 0.0, 0.60))
     w_cnn = 1.0 - w_col
 
     fused_lin = w_cnn * p_cnn_adj + w_col * p_col
