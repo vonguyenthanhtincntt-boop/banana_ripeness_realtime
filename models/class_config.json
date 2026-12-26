@@ -1,0 +1,54 @@
+{
+  "img_size": [224, 224],
+  "banana_coco_class_id": 46,
+  "background_fill_rgb": [200, 200, 200],
+  "class_names": [
+    "Unripe",
+    "Half-ripe",
+    "Ripe",
+    "Overripe"
+  ],
+  "ripeness_weights": [0.0, 33.3333, 66.6667, 100.0],
+  "classes": {
+    "Unripe": {
+      "vi": "Chuối xanh",
+      "vi_full": "Chuối xanh (Unripe)",
+      "stage": 1,
+      "color_hex": "#22C55E",
+      "color_bgr": [94, 197, 34],
+      "desc": "Vỏ màu xanh đặc trưng, thịt quả còn cứng, giàu tinh bột kháng.",
+      "tip": "Nên để ở nhiệt độ phòng thêm 3–5 ngày để chuối chín tự nhiên.",
+      "shelf_life": "Còn 3–5 ngày mới chín đều"
+    },
+    "Half-ripe": {
+      "vi": "Chuối đang chín",
+      "vi_full": "Chuối đang chín (Half-ripe)",
+      "stage": 2,
+      "color_hex": "#A3E635",
+      "color_bgr": [53, 230, 163],
+      "desc": "Vỏ chuyển dần từ xanh sang vàng nhạt, vẫn còn ánh xanh ở đầu hoặc cuống.",
+      "tip": "Phù hợp bảo quản ngắn hạn hoặc vận chuyển; sẽ chín ngon sau 1–2 ngày.",
+      "shelf_life": "Chín ngon sau 1–2 ngày"
+    },
+    "Ripe": {
+      "vi": "Chuối chín",
+      "vi_full": "Chuối chín (Ripe)",
+      "stage": 3,
+      "color_hex": "#F59E0B",
+      "color_bgr": [11, 158, 245],
+      "desc": "Vỏ vàng đều đẹp mắt, vị ngọt hài hòa và hương thơm tối ưu.",
+      "tip": "Thời điểm lý tưởng nhất để ăn trực tiếp ngay.",
+      "shelf_life": "Nên ăn trong 1–2 ngày"
+    },
+    "Overripe": {
+      "vi": "Chuối quá chín",
+      "vi_full": "Chuối quá chín (Overripe)",
+      "stage": 4,
+      "color_hex": "#A16207",
+      "color_bgr": [7, 98, 161],
+      "desc": "Vỏ xuất hiện nhiều đốm nâu hoặc đen đậm, thịt quả mềm và rất ngọt.",
+      "tip": "Nên dùng ngay để làm sinh tố, bánh chuối hoặc cấp đông chế biến.",
+      "shelf_life": "Cần dùng ngay hôm nay"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing & caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Captured runtime samples (keep folder structure via .gitkeep)
+captured_samples/*
+!captured_samples/.gitkeep
+
+# Secrets & local configs
+.env
+.env.*
+kaggle.json
+
+# Logs & temp files
+*.log
+*.tmp
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

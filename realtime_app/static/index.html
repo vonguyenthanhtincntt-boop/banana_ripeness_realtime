@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhận diện Độ chín Quả Chuối Thời gian thực</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div>
+          <h1>BananaRipeness AI — Camera Thời gian thực</h1>
+          <p>Phát hiện vị trí từng quả chuối &amp; đánh giá 4 mức độ chín (0% – 100%) trực tiếp</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <div class="pill">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Sẵn sàng</span>
+        </div>
+        <div class="pill">FPS: <strong id="fpsValue">0.0</strong></div>
+        <div class="pill">Độ trễ: <strong id="latencyValue">0 ms</strong></div>
+        <div class="pill" id="devicePill">Đang kiểm tra GPU...</div>
+        <div class="pill" id="lightingPill">Chờ kiểm tra ánh sáng</div>
+        <div class="pill" id="backendPill">Đang tải thông tin mô hình...</div>
+      </div>
+    </header>
+
+    <!-- Mode Switcher -->
+    <nav class="mode-tabs" aria-label="Chế độ đầu vào">
+      <button class="tab-btn active" data-mode="browser">Webcam trình duyệt</button>
+      <button class="tab-btn" data-mode="video">Chạy Video (Giả lập Camera)</button>
+      <button class="tab-btn" data-mode="local">Camera OpenCV / IP Webcam</button>
+      <button class="tab-btn" data-mode="upload">Phân tích ảnh tĩnh</button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="workspace-grid">
+      <!-- Left: Camera / Image Stage -->
+      <section class="card stage-card">
+        <!-- Browser Camera Controls -->
+        <div id="controlsBrowser" class="controls-bar">
+          <select id="browserCameraSelect" class="select-control" title="Chọn webcam trình duyệt">
+            <option value="">Webcam mặc định</option>
+          </select>
+          <button id="btnStartBrowser" class="btn btn-primary">Bật Camera</button>
+          <button id="btnStopBrowser" class="btn btn-danger" disabled>Dừng</button>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chkMirror" />
+            Lật gương
+          </label>
+        </div>
+
+        <!-- Local OpenCV / IP Cam Controls -->
+        <div id="controlsLocal" class="controls-bar hidden">
+          <input
+            id="localSourceInput"
+            type="text"
+            class="input-control"
+            style="min-width: 240px; flex: 1;"
+            value="0"
+            placeholder="0, 1 hoặc URL IP Webcam (VD: http://192.168.10.190:8080)"
+          />
+          <button id="btnProbeCams" class="btn btn-secondary">Quét Webcam</button>
+          <button id="btnStartLocal" class="btn btn-primary">Kết nối Camera</button>
+          <button id="btnStopLocal" class="btn btn-danger" disabled>Ngắt kết nối</button>
+        </div>
+
+        <!-- Video Simulation Controls -->
+        <div id="controlsVideo" class="controls-bar hidden">
+          <input
+            id="videoFileInput"
+            type="file"
+            accept="video/*,.mp4,.mov,.webm,.avi,.mkv,.m4v"
+            class="input-control"
+            style="max-width: 260px;"
+          />
+          <button id="btnVideoPlayPause" class="btn btn-primary" disabled>Phát</button>
+          <button id="btnVideoRestart" class="btn btn-secondary" disabled title="Phát lại từ đầu">Chạy lại</button>
+          <button id="btnVideoStop" class="btn btn-danger" disabled>Dừng</button>
+          <select id="selVideoSpeed" class="select-control" title="Tốc độ phát video">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1.0× (Thực)</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+          </select>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chkVideoLoop" checked />
+            Lặp lại
+          </label>
+        </div>
+
+        <!-- Static Upload Controls -->
+        <div id="controlsUpload" class="controls-bar hidden">
+          <div class="upload-bar" style="width: 100%;">
+            <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" class="input-control" />
+            <button id="btnAnalyzeUpload" class="btn btn-primary">Phân tích ảnh</button>
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">Hỗ trợ nhận diện 1 hoặc nhiều quả chuối trong cùng bức ảnh.</span>
+          </div>
+        </div>
+
+        <!-- Detection Mode Strip (Auto YOLO vs Direct Focus Box for bunches/low-light) -->
+        <div id="detectModeBar" class="detect-mode-bar">
+          <span class="detect-mode-label">Chế độ nhận diện:</span>
+          <div class="segmented-group">
+            <button id="btnModeAuto" class="seg-btn active" type="button" title="Tự động khoanh vùng 1 hoặc nhiều quả chuối bằng YOLO11s-seg + bù sáng">
+              Tự động (YOLO11s-seg)
+            </button>
+            <button id="btnModeFocus" class="seg-btn" type="button" title="Đặt quả hoặc cả nải chuối vào khung ngắm giữa màn hình để chấm độ chín trực tiếp (rất hữu ích khi thiếu sáng hoặc nải chuối lớn)">
+              Khung ngắm trực tiếp (Nải chuối / Tối)
+            </button>
+          </div>
+          <label id="focusSizeWrap" class="focus-size-wrap hidden-el">
+            <span>Cỡ khung:</span>
+            <input id="rngFocusRatio" type="range" min="0.38" max="0.82" step="0.04" value="0.58" />
+            <span id="valFocusRatio" class="setting-val">58%</span>
+          </label>
+        </div>
+
+        <!-- Live Viewport -->
+        <div class="viewport-wrapper" id="viewportWrapper">
+          <video id="browserVideo" autoplay playsinline muted class="hidden-el"></video>
+          <video id="uploadedVideo" playsinline muted class="hidden-el"></video>
+          <img id="streamImage" alt="Khung hình nhận diện chuối" class="hidden-el" />
+          <canvas id="overlayCanvas"></canvas>
+
+          <div id="viewportPlaceholder" class="viewport-placeholder">
+            <h3>Chưa bật camera</h3>
+            <p>
+              Nhấn <strong>Bật Camera</strong> để bắt đầu nhận diện theo thời gian thực.
+              Hãy đặt quả chuối ở nơi đủ sáng, tránh ngược sáng mạnh để đạt độ chính xác cao nhất.
+            </p>
+          </div>
+        </div>
+
+        <!-- Video Timeline Scrubber (visible when running uploaded video) -->
+        <div id="videoTimelineBar" class="video-timeline hidden-el">
+          <span id="videoTimeLabel" class="video-time">00:00 / 00:00</span>
+          <input id="rngVideoSeek" type="range" min="0" max="1000" value="0" />
+          <span id="videoEngineBadge" class="video-engine-badge">Real-Time</span>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="stage-footer">
+          <div class="capture-group">
+            <button id="btnCaptureSample" class="btn btn-secondary" title="Lưu ảnh chụp và ảnh cắt quả chuối vào thư mục captured_samples">
+              Lưu mẫu thực tế
+            </button>
+            <select id="sampleLabelSelect" class="select-control" title="Nhãn lưu mẫu (để tự động hoặc chọn nhãn thực tế)">
+              <option value="">Nhãn tự động theo AI</option>
+              <option value="Unripe">Gán nhãn: Chuối xanh (Unripe)</option>
+              <option value="Half-ripe">Gán nhãn: Đang chín (Half-ripe)</option>
+              <option value="Ripe">Gán nhãn: Chuối chín (Ripe)</option>
+              <option value="Overripe">Gán nhãn: Quá chín (Overripe)</option>
+            </select>
+            <button id="btnResetTracking" class="btn btn-secondary">Làm mới ID</button>
+          </div>
+          <div id="toastMessage" class="toast"></div>
+        </div>
+      </section>
+
+      <!-- Right: Live Ripeness Results & Controls -->
+      <aside class="side-stack">
+        <!-- Summary Card -->
+        <section class="card">
+          <div class="section-title">
+            <span>Thống kê tức thời</span>
+            <span id="totalCountBadge" style="font-size: 0.82rem; color: var(--text-secondary);">0 quả chuối</span>
+          </div>
+
+          <div class="summary-grid">
+            <div class="stat-tile" style="--tile-color: var(--c-unripe);">
+              <div class="stat-num" id="cntUnripe">0</div>
+              <div class="stat-lbl">Chuối xanh</div>
+            </div>
+            <div class="stat-tile" style="--tile-color: var(--c-halfripe);">
+              <div class="stat-num" id="cntHalfripe">0</div>
+              <div class="stat-lbl">Đang chín</div>
+            </div>
+            <div class="stat-tile" style="--tile-color: var(--c-ripe);">
+              <div class="stat-num" id="cntRipe">0</div>
+              <div class="stat-lbl">Chuối chín</div>
+            </div>
+            <div class="stat-tile" style="--tile-color: var(--c-overripe);">
+              <div class="stat-num" id="cntOverripe">0</div>
+              <div class="stat-lbl">Quá chín</div>
+            </div>
+          </div>
+
+          <div class="ripeness-meter">
+            <div class="ripeness-meter-header">
+              <span>Độ chín trung bình trong khung hình</span>
+              <strong id="avgScoreText">—</strong>
+            </div>
+            <div class="gradient-track">
+              <div id="avgScoreMarker" class="gradient-marker" style="left: 0%; opacity: 0.25;"></div>
+            </div>
+            <div class="scale-labels">
+              <span>0% Xanh</span>
+              <span>33% Đang chín</span>
+              <span>67% Chín ngon</span>
+              <span>100% Quá chín</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Per-Banana Detail Cards -->
+        <section class="card">
+          <div class="section-title">
+            <span>Chi tiết từng quả chuối</span>
+            <span id="detectionHint" style="font-size: 0.76rem; color: var(--text-muted);">Đang chờ...</span>
+          </div>
+          <div id="detectionsList" class="detections-list">
+            <div class="empty-state">
+              Chưa phát hiện quả chuối nào trong khung hình.<br />
+              Hệ thống sẽ tự động bỏ qua khi không có chuối.
+            </div>
+          </div>
+        </section>
+
+        <!-- AI Tuning Settings -->
+        <section class="card">
+          <div class="section-title">
+            <span>Tinh chỉnh AI trực tiếp</span>
+          </div>
+          <div class="settings-grid">
+            <label class="setting-row">
+              <span>Mô hình phát hiện chuối</span>
+              <select id="selDetectorProfile" class="select-control" style="padding: 5px 8px; font-size: 0.8rem;">
+                <option value="accurate">YOLO11s-seg (Nhạy cao)</option>
+                <option value="fast">YOLO11n-seg (Tốc độ cao)</option>
+              </select>
+            </label>
+            <label class="setting-row">
+              <span>Hiệu chuẩn màu vỏ chuối (Hybrid LAB/HSV)</span>
+              <input id="chkColorCalib" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Suy luận đa góc nhìn TTA (3 góc)</span>
+              <input id="chkUseTta" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Tự động bù sáng khi tối / ngược sáng</span>
+              <input id="chkEnhanceLight" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Ngưỡng phát hiện chuối</span>
+              <span style="display: flex; align-items: center; gap: 8px;">
+                <input id="rngDetConf" type="range" min="0.10" max="0.80" step="0.02" value="0.20" />
+                <span id="valDetConf" class="setting-val">0.20</span>
+              </span>
+            </label>
+            <label class="setting-row">
+              <span>Giữ khung chống chớp tắt (giây)</span>
+              <span style="display: flex; align-items: center; gap: 8px;">
+                <input id="rngHoldSec" type="range" min="0.00" max="1.20" step="0.05" value="0.45" />
+                <span id="valHoldSec" class="setting-val">0.45s</span>
+              </span>
+            </label>
+            <label class="setting-row">
+              <span>Độ nhạy cập nhật (EMA)</span>
+              <span style="display: flex; align-items: center; gap: 8px;">
+                <input id="rngEmaAlpha" type="range" min="0.15" max="1.00" step="0.05" value="0.32" />
+                <span id="valEmaAlpha" class="setting-val">0.32</span>
+              </span>
+            </label>
+            <label class="setting-row">
+              <span>Tách nền chuẩn BananaID (khuyên bật)</span>
+              <input id="chkMaskBg" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Tự xoay chuối cầm dọc → ngang</span>
+              <input id="chkAutoOrient" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Hiển thị lớp phủ viền quả chuối</span>
+              <input id="chkShowMasks" type="checkbox" checked />
+            </label>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

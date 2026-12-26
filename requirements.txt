@@ -1,0 +1,14 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+websockets>=13.0
+python-multipart>=0.0.9
+opencv-python>=4.10.0
+pillow>=10.0.0
+numpy>=1.26.0
+requests>=2.31.0
+onnx>=1.16.0
+ultralytics>=8.3.0
+# Dùng onnxruntime-gpu (khuyên dùng cho card NVIDIA RTX) hoặc onnxruntime (máy chỉ có CPU)
+onnxruntime-gpu>=1.21.0
+# Để kích hoạt GPU NVIDIA CUDA 13.0 cho cả YOLO FP16 và ONNX Runtime:
+# pip install --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu130
