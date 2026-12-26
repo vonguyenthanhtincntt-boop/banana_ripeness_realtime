@@ -40,6 +40,7 @@ banana_ripeness_realtime/
 - **Full Pipeline (`YOLO11s-seg + ROI 1,55× + TTA3 + HSV/CIELAB w=0,15`):** `73,31%` Acc, `72,25%` Macro-F1, **`0,0346` ECE** (hiệu chuẩn tốt nhất toàn Ablation).
 - **Tốc độ chuẩn hóa (RTX 3050 Laptop 4 GB, `640×480`):** ONNX GPU `6,12 ms` (`163,5/s`), Auto YOLO11s lõi `50,14 ms` (`19,9 FPS`, đầu-cuối + JPEG `58,32 ms` / `17,1 FPS`), Focus Box `22,21 ms` (`45,0 FPS`).
 
+- **Link sổ tay Google Colab đã chạy thực nghiệm (v2.0):** https://colab.research.google.com/drive/1uUfvqjCMqI3z4mYpCwaXcz3cok1xZNqd?usp=sharing
 - **Tải notebook huấn luyện mô hình tự train:** [`notebooks/Banana_Ripeness_Training.ipynb`](notebooks/Banana_Ripeness_Training.ipynb)
   - Có thể mở trực tiếp trên **Google Colab** (khuyên dùng GPU T4) hoặc Jupyter Notebook để xem quy trình xử lý dữ liệu, huấn luyện lại mô hình và xuất file `.keras`.
   - Sau khi có file `banana_ripeness_model.keras` (đặt vào `models/banana_ripeness_model.keras`), có thể xuất sang ONNX bằng:
